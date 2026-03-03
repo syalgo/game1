@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>버그 잡기</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#0f1a2e;
+      --line:rgba(255,255,255,.08);
+      --text:#e6edf7;
+      --muted:rgba(230,237,247,.65);
+      --accent:#7aa2ff;
+      --good:#7CFFB2;
+      --bad:#FF7C7C;
+      --shadow: 0 14px 40px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", Arial;
+      background: radial-gradient(1200px 700px at 30% 20%, rgba(122,162,255,.18), transparent 60%),
+                  radial-gradient(900px 600px at 70% 70%, rgba(124,255,178,.10), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+    .wrap{
+      width:min(980px, 100%);
+      display:grid;
+      grid-template-columns: 1fr 320px;
+      gap:16px;
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      padding:14px 16px;
+      border-bottom:1px solid var(--line);
+      gap:10px;
+    }
+    .title{
+      display:flex; flex-direction:column; gap:4px;
+    }
+    .title strong{font-size:16px}
+    .title span{font-size:12px; color:var(--muted)}
+    .btns{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+    button{
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 12px;
+      font-weight:700;
+      cursor:pointer;
+      transition:.15s transform, .15s background, .15s border-color;
+      user-select:none;
+      white-space:nowrap;
+    }
+    button:hover{transform: translateY(-1px); background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.14);}
+    button.primary{
+      background: rgba(122,162,255,.18);
+      border-color: rgba(122,162,255,.35);
+    }
+    button.primary:hover{background: rgba(122,162,255,.24)}
+    button.danger{
+      background: rgba(255,124,124,.12);
+      border-color: rgba(255,124,124,.30);
+    }
+
+    .gameArea{
+      position:relative;
+      height:520px;
+      background: radial-gradient(900px 400px at 50% 40%, rgba(255,255,255,.06), transparent 60%);
+    }
+    canvas{display:block; width:100%; height:100%;}
+    .hud{
+      position:absolute;
+      inset:12px 12px auto 12px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      pointer-events:none;
+    }
+    .pill{
+      pointer-events:none;
+      display:flex;
+      gap:8px;
+      align-items:center;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(15,26,46,.55);
+      backdrop-filter: blur(6px);
+      font-size:12px;
+      color: var(--muted);
+    }
+    .pill b{color:var(--text)}
+    .note{
+      position:absolute;
+      inset:auto 16px 14px 16px;
+      color:var(--muted);
+      font-size:12px;
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .side{
+      padding:14px 14px 10px 14px;
+    }
+    .side h3{
+      margin:0 0 8px 0; font-size:14px;
+    }
+    .side .box{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:12px;
+      background: rgba(0,0,0,.18);
+      margin-bottom:12px;
+    }
+    .kv{display:grid; grid-template-columns: 1fr auto; gap:8px; font-size:13px; color:var(--muted)}
+    .kv b{color:var(--text)}
+    .hr{height:1px; background: var(--line); margin:10px 0;}
+    .rankList{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:8px;}
+    .rankItem{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 10px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      font-size:13px;
+    }
+    .rankItem .left{display:flex; align-items:center; gap:8px; color:var(--muted)}
+    .badge{
+      width:22px; height:22px; border-radius:8px;
+      display:grid; place-items:center;
+      background: rgba(122,162,255,.16);
+      border:1px solid rgba(122,162,255,.30);
+      color: var(--text);
+      font-weight:900;
+      font-size:12px;
+    }
+    .rankItem .score{font-weight:900}
+    .small{font-size:12px; color:var(--muted)}
+    .overlay{
+      position:fixed; inset:0;
+      display:none;
+      background: rgba(0,0,0,.55);
+      align-items:center; justify-content:center;
+      padding:16px;
+    }
+    .modal{
+      width:min(520px, 100%);
+      border-radius:18px;
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(15,26,46,.94), rgba(15,26,46,.82));
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .modalHead{
+      padding:14px 16px;
+      border-bottom:1px solid var(--line);
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+    }
+    .modalBody{padding:14px 16px;}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+    input{
+      width:100%;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.04);
+      color:var(--text);
+      border-radius:12px;
+      padding:12px 12px;
+      font-weight:800;
+      outline:none;
+    }
+    input::placeholder{color: rgba(230,237,247,.45)}
+    .hint{margin-top:10px; font-size:12px; color:var(--muted); line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="topbar">
+        <div class="title">
+          <strong>🐛 리듬 클릭: 버그 잡기</strong>
+          <span>원(타이밍 링) 안에서 버그를 클릭! 콤보가 쌓이면 점수 폭발</span>
+        </div>
+        <div class="btns">
+          <button id="btnStart" class="primary">시작 (Space)</button>
+          <button id="btnRank">랭킹 보기</button>
+          <button id="btnReset" class="danger">랭킹 초기화</button>
+        </div>
+      </div>
+
+      <div class="gameArea">
+        <canvas id="cv" width="1280" height="720"></canvas>
+
+        <div class="hud">
+          <div class="pill">시간 <b id="hudTime">30.0</b>s</div>
+          <div class="pill">점수 <b id="hudScore">0</b></div>
+          <div class="pill">정확도 <b id="hudAcc">0%</b></div>
+          <div class="pill">콤보 <b id="hudCombo">0</b></div>
+        </div>
+
+        <div class="note">
+          <div>조작: <b>클릭</b> / 시작: <b>Space</b></div>
+          <div id="statusText">대기 중… Space로 시작!</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card side">
+      <h3>오늘의 랭킹 TOP 10 (로컬 저장)</h3>
+      <div class="box">
+        <div class="kv"><span>내 최고점</span><b id="bestScore">-</b></div>
+        <div class="kv"><span>최근 점수</span><b id="lastScore">-</b></div>
+        <div class="hr"></div>
+        <ol class="rankList" id="rankList"></ol>
+        <div class="small" style="margin-top:10px;">※ 같은 PC/브라우저에서만 유지돼요. (서버 붙이면 반 전체 랭킹 가능)</div>
+      </div>
+
+      <div class="box">
+        <h3 style="margin:0 0 8px 0; font-size:14px;">룰</h3>
+        <div class="small" style="line-height:1.6;">
+          - 버그가 나오면 <b>수축 링</b>이 줄어들어요.<br/>
+          - 링이 버그에 거의 닿을 때 클릭하면 <b>Perfect</b>!<br/>
+          - 늦거나 너무 빠르면 <b>Miss</b>로 콤보 끊김.<br/>
+          - 점수 = 성공점수 + 콤보 보너스 + 정확도 보너스
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save modal -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="modalHead">
+        <b>기록 저장</b>
+        <button id="btnCloseModal">닫기</button>
+      </div>
+      <div class="modalBody">
+        <div class="row">
+          <div style="flex:1 1 220px;">
+            <input id="nickname" maxlength="12" placeholder="닉네임 (예: 세영#1234)" />
+          </div>
+          <button id="btnSave" class="primary">저장</button>
+        </div>
+        <div class="hint" id="saveHint"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ===== Utilities =====
+  const $ = (id) => document.getElementById(id);
+
+  const STORAGE_KEY = "bugcatch_ranking_v1";
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function loadRanking(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    }catch(e){ return []; }
+  }
+  function saveRanking(arr){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+  }
+  function formatScore(n){ return Math.floor(n).toString(); }
+
+  // ===== Canvas setup =====
+  const cv = $("cv");
+  const ctx = cv.getContext("2d");
+
+  function fitCanvas(){
+    // Keep internal resolution fixed for consistent physics; CSS scales it.
+    // (No need to resize internal canvas here.)
+  }
+
+  // ===== Game state =====
+  const GAME_DURATION = 30.0; // seconds
+  let running = false;
+  let timeLeft = GAME_DURATION;
+  let score = 0;
+
+  let hits = 0;
+  let attempts = 0;
+  let combo = 0;
+
+  // current target
+  let target = null;
+  // target: {x,y, rBug, rRingStart, rRing, spawnT, life, hit:false}
+
+  // spawn control
+  let nextSpawn = 0;
+
+  // feedback
+  let floatTexts = []; // {x,y,text,ttl,vy}
+
+  // ranking
+  let ranking = loadRanking();
+  let lastScore = null;
+
+  // ===== UI refs =====
+  const hudTime = $("hudTime");
+  const hudScore = $("hudScore");
+  const hudAcc = $("hudAcc");
+  const hudCombo = $("hudCombo");
+  const statusText = $("statusText");
+  const rankList = $("rankList");
+  const bestScoreEl = $("bestScore");
+  const lastScoreEl = $("lastScore");
+
+  const overlay = $("overlay");
+  const nickname = $("nickname");
+  const saveHint = $("saveHint");
+
+  // ===== Drawing =====
+  function clear(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+
+    // subtle grid dots
+    ctx.save();
+    ctx.globalAlpha = 0.10;
+    for(let y=40;y<cv.height;y+=80){
+      for(let x=40;x<cv.width;x+=80){
+        ctx.beginPath();
+        ctx.arc(x,y,2,0,Math.PI*2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBug(x,y,r){
+    // Cute "bug"
+    ctx.save();
+    ctx.translate(x,y);
+
+    // shadow
+    ctx.globalAlpha = 0.25;
+    ctx.beginPath();
+    ctx.ellipse(0, r*0.85, r*0.9, r*0.35, 0, 0, Math.PI*2);
+    ctx.fillStyle = "#000";
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // body
+    ctx.beginPath();
+    ctx.ellipse(0,0,r*0.95,r*0.75,0,0,Math.PI*2);
+    ctx.fillStyle = "rgba(122,162,255,.95)";
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "rgba(255,255,255,.22)";
+    ctx.stroke();
+
+    // head
+    ctx.beginPath();
+    ctx.arc(-r*0.55, -r*0.10, r*0.35, 0, Math.PI*2);
+    ctx.fillStyle = "rgba(124,255,178,.90)";
+    ctx.fill();
+
+    // eyes
+    ctx.fillStyle = "#0b1220";
+    ctx.beginPath(); ctx.arc(-r*0.68,-r*0.18,r*0.08,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(-r*0.50,-r*0.05,r*0.08,0,Math.PI*2); ctx.fill();
+
+    // antenna
+    ctx.strokeStyle = "rgba(230,237,247,.7)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-r*0.78,-r*0.40);
+    ctx.quadraticCurveTo(-r*1.05,-r*0.95,-r*0.75,-r*1.05);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r*0.50,-r*0.35);
+    ctx.quadraticCurveTo(-r*0.75,-r*0.90,-r*0.42,-r*1.05);
+    ctx.stroke();
+
+    // stripes
+    ctx.strokeStyle = "rgba(11,18,32,.35)";
+    ctx.lineWidth = 6;
+    for(let i=-1;i<=1;i++){
+      ctx.beginPath();
+      ctx.moveTo(r*0.15, i*r*0.25);
+      ctx.lineTo(r*0.85, i*r*0.25);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawRing(x,y,r){
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+
+    // Ring color based on how close it is to the bug
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "rgba(230,237,247,.35)";
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawFloatTexts(dt){
+    for(const t of floatTexts){
+      t.ttl -= dt;
+      t.y += t.vy * dt;
+      ctx.save();
+      ctx.globalAlpha = clamp(t.ttl/0.8, 0, 1);
+      ctx.font = "bold 34px ui-sans-serif, system-ui";
+      ctx.fillStyle = t.textColor || "#e6edf7";
+      ctx.textAlign = "center";
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    }
+    floatTexts = floatTexts.filter(t => t.ttl > 0);
+  }
+
+  function render(dt){
+    clear();
+
+    // target
+    if(target){
+      drawBug(target.x, target.y, target.rBug);
+      drawRing(target.x, target.y, target.rRing);
+
+      // hint inner zone
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, target.rBug*1.10, 0, Math.PI*2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawFloatTexts(dt);
+  }
+
+  // ===== Game logic =====
+  function resetGame(){
+    running = false;
+    timeLeft = GAME_DURATION;
+    score = 0;
+    hits = 0;
+    attempts = 0;
+    combo = 0;
+    target = null;
+    floatTexts = [];
+    nextSpawn = 0;
+    updateHUD();
+    statusText.textContent = "대기 중… Space로 시작!";
+  }
+
+  function spawnTarget(now){
+    const padding = 120;
+    const x = padding + Math.random()*(cv.width - padding*2);
+    const y = 160 + Math.random()*(cv.height - 160 - padding);
+
+    const rBug = 40 + Math.random()*14;          // bug size
+    const rRingStart = rBug * (2.4 + Math.random()*0.4); // start ring
+    const life = 1.15; // seconds until ring shrinks past bug zone
+
+    target = {
+      x, y,
+      rBug,
+      rRingStart,
+      rRing: rRingStart,
+      spawnT: now,
+      life,
+      hit:false
+    };
+  }
+
+  function judgeHit(clickX, clickY, now){
+    attempts++;
+
+    if(!target) { combo = 0; return; }
+
+    const dx = clickX - target.x;
+    const dy = clickY - target.y;
+    const dist = Math.hypot(dx,dy);
+
+    // must click inside bug body-ish
+    const inside = dist <= target.rBug * 1.08;
+    if(!inside){
+      combo = 0;
+      floatTexts.push({x:clickX,y:clickY,text:"MISS",ttl:0.8,vy:-120,textColor:"rgba(255,124,124,.95)"});
+      return;
+    }
+
+    // timing quality: when ring is close to bug edge
+    const ringGap = Math.abs(target.rRing - (target.rBug*1.10)); // 0 is best
+    // normalize: smaller is better
+    let quality;
+    if(ringGap <= target.rBug*0.12) quality = "PERFECT";
+    else if(ringGap <= target.rBug*0.30) quality = "GOOD";
+    else quality = "OK";
+
+    hits++;
+    combo++;
+
+    let add = 0;
+    if(quality === "PERFECT") add = 120;
+    else if(quality === "GOOD") add = 80;
+    else add = 50;
+
+    // combo bonus
+    add += Math.min(200, combo * 6);
+
+    score += add;
+
+    floatTexts.push({
+      x: target.x, y: target.y - target.rBug*1.4,
+      text: quality,
+      ttl: 0.8,
+      vy: -90,
+      textColor: quality==="PERFECT" ? "rgba(124,255,178,.95)" :
+                 quality==="GOOD" ? "rgba(122,162,255,.95)" :
+                 "rgba(230,237,247,.90)"
+    });
+
+    // remove target immediately for snappy rhythm
+    target = null;
+
+    // schedule next spawn quickly based on combo
+    const base = 0.55;
+    const speedUp = Math.min(0.22, combo*0.01);
+    nextSpawn = now + (base - speedUp);
+  }
+
+  function updateHUD(){
+    hudTime.textContent = timeLeft.toFixed(1);
+    hudScore.textContent = formatScore(score);
+    const acc = attempts === 0 ? 0 : Math.round((hits/attempts)*100);
+    hudAcc.textContent = acc + "%";
+    hudCombo.textContent = combo.toString();
+  }
+
+  function endGame(){
+    running = false;
+    statusText.textContent = "게임 종료! 기록을 저장해보자 👇";
+    updateHUD();
+
+    lastScore = Math.floor(score + accuracyBonus()); // finalization
+    $("lastScore").textContent = formatScore(lastScore);
+
+    // best
+    const best = getBestScore();
+    $("bestScore").textContent = best ? formatScore(best) : "-";
+
+    // open save modal
+    saveHint.textContent = `이번 점수: ${formatScore(lastScore)}점 (정확도 보너스 포함). 닉네임 입력 후 저장!`;
+    nickname.value = "";
+    overlay.style.display = "flex";
+    nickname.focus();
+  }
+
+  function accuracyBonus(){
+    const acc = attempts === 0 ? 0 : (hits/attempts);
+    // up to +300
+    return Math.round(acc * 300);
+  }
+
+  function getBestScore(){
+    const arr = loadRanking();
+    if(arr.length === 0) return null;
+    return Math.max(...arr.map(x => x.score || 0));
+  }
+
+  // ===== Ranking =====
+  function refreshRankingUI(){
+    ranking = loadRanking().sort((a,b)=>b.score-a.score).slice(0,10);
+
+    rankList.innerHTML = "";
+    ranking.forEach((r, i) => {
+      const li = document.createElement("li");
+      li.className = "rankItem";
+      li.innerHTML = `
+        <div class="left">
+          <div class="badge">${i+1}</div>
+          <div>
+            <div style="font-weight:900; color: var(--text)">${escapeHtml(r.name)}</div>
+            <div class="small">${escapeHtml(r.when)}</div>
+          </div>
+        </div>
+        <div class="score">${formatScore(r.score)}</div>
+      `;
+      rankList.appendChild(li);
+    });
+
+    // side numbers
+    const best = getBestScore();
+    bestScoreEl.textContent = best ? formatScore(best) : "-";
+    lastScoreEl.textContent = lastScore === null ? "-" : formatScore(lastScore);
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+  }
+
+  function addScoreToRanking(name, scoreVal){
+    const now = new Date();
+    const when = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ` +
+                 `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+
+    const arr = loadRanking();
+    arr.push({ name, score: scoreVal, when });
+    // keep 50 max
+    arr.sort((a,b)=>b.score-a.score);
+    saveRanking(arr.slice(0,50));
+    refreshRankingUI();
+  }
+
+  // ===== Loop =====
+  let lastT = performance.now()/1000;
+
+  function tick(){
+    const now = performance.now()/1000;
+    const dt = clamp(now - lastT, 0, 0.05);
+    lastT = now;
+
+    if(running){
+      timeLeft -= dt;
+      if(timeLeft <= 0){
+        timeLeft = 0;
+        updateHUD();
+        endGame();
+      }else{
+        // spawn targets
+        if(!target && now >= nextSpawn){
+          spawnTarget(now);
+          // next spawn if miss/ignore
+          nextSpawn = now + 0.9;
+        }
+
+        // animate ring shrink
+        if(target){
+          const t = (now - target.spawnT) / target.life; // 0..1+
+          const shrink = clamp(t, 0, 1);
+          target.rRing = target.rRingStart * (1.0 - shrink*0.62) + target.rBug*1.10 * (shrink*0.62);
+
+          // time out => miss
+          if(t >= 1.05){
+            combo = 0;
+            floatTexts.push({x:target.x,y:target.y - target.rBug*1.4,text:"MISS",ttl:0.8,vy:-90,textColor:"rgba(255,124,124,.95)"});
+            target = null;
+            nextSpawn = now + 0.25;
+          }
+        }
+
+        updateHUD();
+        statusText.textContent = "플레이 중… 버그를 클릭!";
+      }
+    }
+
+    render(dt);
+    requestAnimationFrame(tick);
+  }
+
+  // ===== Input =====
+  function getCanvasPoint(evt){
+    const rect = cv.getBoundingClientRect();
+    const scaleX = cv.width / rect.width;
+    const scaleY = cv.height / rect.height;
+    const x = (evt.clientX - rect.left) * scaleX;
+    const y = (evt.clientY - rect.top) * scaleY;
+    return {x,y};
+  }
+
+  cv.addEventListener("pointerdown", (evt) => {
+    if(!running) return;
+    const p = getCanvasPoint(evt);
+    judgeHit(p.x, p.y, performance.now()/1000);
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if(e.code === "Space"){
+      e.preventDefault();
+      if(!running && overlay.style.display !== "flex"){
+        startGame();
+      }
+    }
+    if(e.code === "Escape"){
+      if(overlay.style.display === "flex") overlay.style.display = "none";
+    }
+  });
+
+  // ===== Buttons =====
+  $("btnStart").addEventListener("click", () => startGame());
+  $("btnRank").addEventListener("click", () => {
+    refreshRankingUI();
+    overlay.style.display = "flex";
+    saveHint.textContent = "랭킹 확인! (저장하려면 게임을 끝낸 후 기록 저장)";
+  });
+  $("btnReset").addEventListener("click", () => {
+    if(confirm("랭킹을 초기화할까요? (되돌릴 수 없음)")){
+      localStorage.removeItem(STORAGE_KEY);
+      ranking = [];
+      lastScore = null;
+      refreshRankingUI();
+      resetGame();
+    }
+  });
+
+  $("btnCloseModal").addEventListener("click", () => overlay.style.display = "none");
+  overlay.addEventListener("click", (e) => {
+    if(e.target === overlay) overlay.style.display = "none";
+  });
+
+  $("btnSave").addEventListener("click", () => {
+    if(lastScore === null){
+      saveHint.textContent = "저장할 점수가 없어요. 게임을 먼저 플레이해줘!";
+      return;
+    }
+    const name = nickname.value.trim();
+    if(name.length < 2){
+      saveHint.textContent = "닉네임은 2글자 이상으로 입력해줘!";
+      nickname.focus();
+      return;
+    }
+    addScoreToRanking(name, lastScore);
+    overlay.style.display = "none";
+    statusText.textContent = "저장 완료! Space로 다시 시작 가능";
+  });
+
+  function startGame(){
+    resetGame();
+    running = true;
+    lastT = performance.now()/1000;
+    nextSpawn = lastT + 0.5;
+    statusText.textContent = "시작!";
+  }
+
+  // init
+  fitCanvas();
+  refreshRankingUI();
+  resetGame();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
