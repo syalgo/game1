@@ -352,63 +352,20 @@
     ctx.restore();
   }
 
-  function drawBug(x,y,r){
-    // Cute "bug"
-    ctx.save();
-    ctx.translate(x,y);
+function drawBug(x,y,r){
+  // 작은 빨간 점
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fillStyle = "rgba(255,70,70,0.95)";
+  ctx.fill();
 
-    // shadow
-    ctx.globalAlpha = 0.25;
-    ctx.beginPath();
-    ctx.ellipse(0, r*0.85, r*0.9, r*0.35, 0, 0, Math.PI*2);
-    ctx.fillStyle = "#000";
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // body
-    ctx.beginPath();
-    ctx.ellipse(0,0,r*0.95,r*0.75,0,0,Math.PI*2);
-    ctx.fillStyle = "rgba(122,162,255,.95)";
-    ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "rgba(255,255,255,.22)";
-    ctx.stroke();
-
-    // head
-    ctx.beginPath();
-    ctx.arc(-r*0.55, -r*0.10, r*0.35, 0, Math.PI*2);
-    ctx.fillStyle = "rgba(124,255,178,.90)";
-    ctx.fill();
-
-    // eyes
-    ctx.fillStyle = "#0b1220";
-    ctx.beginPath(); ctx.arc(-r*0.68,-r*0.18,r*0.08,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.arc(-r*0.50,-r*0.05,r*0.08,0,Math.PI*2); ctx.fill();
-
-    // antenna
-    ctx.strokeStyle = "rgba(230,237,247,.7)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-r*0.78,-r*0.40);
-    ctx.quadraticCurveTo(-r*1.05,-r*0.95,-r*0.75,-r*1.05);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-r*0.50,-r*0.35);
-    ctx.quadraticCurveTo(-r*0.75,-r*0.90,-r*0.42,-r*1.05);
-    ctx.stroke();
-
-    // stripes
-    ctx.strokeStyle = "rgba(11,18,32,.35)";
-    ctx.lineWidth = 6;
-    for(let i=-1;i<=1;i++){
-      ctx.beginPath();
-      ctx.moveTo(r*0.15, i*r*0.25);
-      ctx.lineTo(r*0.85, i*r*0.25);
-      ctx.stroke();
-    }
-
-    ctx.restore();
-  }
+  // 아주 약한 테두리
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(255,255,255,0.22)";
+  ctx.stroke();
+  ctx.restore();
+}
 
   function drawRing(x,y,r){
     ctx.save();
@@ -474,25 +431,30 @@
     statusText.textContent = "대기 중… Space로 시작!";
   }
 
-  function spawnTarget(now){
-    const padding = 120;
-    const x = padding + Math.random()*(cv.width - padding*2);
-    const y = 160 + Math.random()*(cv.height - 160 - padding);
+function spawnTarget(now){
+  const padding = 120;
+  const x = padding + Math.random()*(cv.width - padding*2);
+  const y = 160 + Math.random()*(cv.height - 160 - padding);
 
-    const rBug = 40 + Math.random()*14;          // bug size
-    const rRingStart = rBug * (2.4 + Math.random()*0.4); // start ring
-    const life = 1.15; // seconds until ring shrinks past bug zone
+  // ✅ 점은 작게
+  const rBug = 10; // (기존 40~54 정도였던 걸 확 줄임)
 
-    target = {
-      x, y,
-      rBug,
-      rRingStart,
-      rRing: rRingStart,
-      spawnT: now,
-      life,
-      hit:false
-    };
-  }
+  // ✅ 링은 더 멀리서 시작
+  const rRingStart = rBug * 5.2; // (기존 2.4~2.8배 → 5배 이상)
+
+  // ✅ 링 수축 속도 더 빠르게(어려움 상승)
+  const life = 0.80; // (기존 1.15 → 더 짧게)
+
+  target = {
+    x, y,
+    rBug,
+    rRingStart,
+    rRing: rRingStart,
+    spawnT: now,
+    life,
+    hit:false
+  };
+}
 
   function judgeHit(clickX, clickY, now){
     attempts++;
@@ -504,20 +466,28 @@
     const dist = Math.hypot(dx,dy);
 
     // must click inside bug body-ish
-    const inside = dist <= target.rBug * 1.08;
-    if(!inside){
-      combo = 0;
-      floatTexts.push({x:clickX,y:clickY,text:"MISS",ttl:0.8,vy:-120,textColor:"rgba(255,124,124,.95)"});
-      return;
-    }
+   const inside = dist <= target.rBug * 1.05;   // (기존 1.08 → 더 빡세게)
+if(!inside){
+  combo = 0;
+  floatTexts.push({x:clickX,y:clickY,text:"MISS",ttl:0.8,vy:-120,textColor:"rgba(255,124,124,.95)"});
+  return;
+}
 
-    // timing quality: when ring is close to bug edge
-    const ringGap = Math.abs(target.rRing - (target.rBug*1.10)); // 0 is best
-    // normalize: smaller is better
-    let quality;
-    if(ringGap <= target.rBug*0.12) quality = "PERFECT";
-    else if(ringGap <= target.rBug*0.30) quality = "GOOD";
-    else quality = "OK";
+// ✅ 타이밍: 링이 "점 바로 위"까지 줄었을 때
+const ideal = target.rBug * 1.10;                 // 목표 반경(점보다 약간 큼)
+const ringGap = Math.abs(target.rRing - ideal);   // 0에 가까울수록 최고
+
+let quality;
+// ✅ 창을 확 줄임 (더 어려움)
+if(ringGap <= target.rBug * 0.06) quality = "PERFECT";  // 거의 딱!
+else if(ringGap <= target.rBug * 0.14) quality = "GOOD";
+else {
+  combo = 0;
+  floatTexts.push({x:target.x,y:target.y - target.rBug*1.6,text:"MISS",ttl:0.8,vy:-90,textColor:"rgba(255,124,124,.95)"});
+  target = null;
+  nextSpawn = now + 0.25;
+  return;
+}
 
     hits++;
     combo++;
